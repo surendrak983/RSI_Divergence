@@ -1,0 +1,92 @@
+//@version=6
+indicator("RSI Div_setting", overlay=true, shorttitle="RSI Div")
+
+// ─── INPUTS ───────────────────────────────────────────────
+grp1 = "RSI Settings"
+length    = input.int(defval=14, title="RSI Length",       minval=1, maxval=50, group=grp1)
+
+grp2 = "Pivot Settings"
+leftBars  = input.int(defval=5,  title="Left Bars",        minval=1,            group=grp2)
+rightBars = input.int(defval=1,  title="Right Bars (Delay)", minval=1, maxval=5, group=grp2)
+
+grp3 = "Divergence Lines"
+showBearLine  = input.bool(defval=true,  title="Show Bearish Line",  group=grp3)
+showBullLine  = input.bool(defval=true,  title="Show Bullish Line",  group=grp3)
+showLabels    = input.bool(defval=true,  title="Show Labels",        group=grp3)
+showTriangles = input.bool(defval=true,  title="Show Triangles",     group=grp3)
+lineWidth     = input.int(defval=2,      title="Line Width",  minval=1, maxval=5, group=grp3)
+bearColor     = input.color(defval=color.red,   title="Bearish Color", group=grp3)
+bullColor     = input.color(defval=color.green, title="Bullish Color", group=grp3)
+
+grp4 = "RSI Panel"
+showRsi   = input.bool(defval=true,  title="Show RSI Panel",       group=grp4)
+showOBOS  = input.bool(defval=true,  title="Show OB/OS Levels",    group=grp4)
+obLevel   = input.int(defval=70,     title="Overbought Level",     group=grp4)
+osLevel   = input.int(defval=30,     title="Oversold Level",       group=grp4)
+
+// ─── CALCULATIONS ─────────────────────────────────────────
+rsi       = ta.rsi(close, length)
+pivotHigh = ta.pivothigh(close, leftBars, rightBars)
+pivotLow  = ta.pivotlow(close,  leftBars, rightBars)
+
+// ─── STATE VARIABLES ──────────────────────────────────────
+var float prevHighPrice = na
+var float prevHighRsi   = na
+var int   prevHighBar   = na
+var float prevLowPrice  = na
+var float prevLowRsi    = na
+var int   prevLowBar    = na
+
+bearishDiv = false
+bullishDiv = false
+
+// ─── BEARISH DIVERGENCE ───────────────────────────────────
+if not na(pivotHigh)
+    curBar   = bar_index - rightBars
+    curPrice = pivotHigh
+    curRsi   = rsi[rightBars]
+    if not na(prevHighPrice)
+        if curPrice > prevHighPrice and curRsi < prevHighRsi
+            bearishDiv := true
+            if showBearLine
+                line.new(prevHighBar, prevHighPrice, curBar, curPrice,
+                         color=bearColor, width=lineWidth, style=line.style_dashed)
+            if showLabels
+                label.new(curBar, curPrice,
+                          text="Bearish Div\nPrice ↑  RSI ↓",
+                          color=bearColor, textcolor=color.white,
+                          style=label.style_label_down, size=size.small)
+    prevHighPrice := curPrice
+    prevHighRsi   := curRsi
+    prevHighBar   := curBar
+
+// ─── BULLISH DIVERGENCE ───────────────────────────────────
+if not na(pivotLow)
+    curBar   = bar_index - rightBars
+    curPrice = pivotLow
+    curRsi   = rsi[rightBars]
+    if not na(prevLowPrice)
+        if curPrice < prevLowPrice and curRsi > prevLowRsi
+            bullishDiv := true
+            if showBullLine
+                line.new(prevLowBar, prevLowPrice, curBar, curPrice,
+                         color=bullColor, width=lineWidth, style=line.style_dashed)
+            if showLabels
+                label.new(curBar, curPrice,
+                          text="Bullish Div\nPrice ↓  RSI ↑",
+                          color=bullColor, textcolor=color.white,
+                          style=label.style_label_up, size=size.small)
+    prevLowPrice := curPrice
+    prevLowRsi   := curRsi
+    prevLowBar   := curBar
+
+// ─── TRIANGLES ────────────────────────────────────────────
+plotshape(showTriangles and bearishDiv, color=bearColor, size=size.small, location=location.abovebar, style=shape.triangledown)
+plotshape(showTriangles and bullishDiv, color=bullColor, size=size.small, location=location.belowbar, style=shape.triangleup)
+
+// ─── RSI PANEL (plots in separate pane) ───────────────────
+rsiPlot = showRsi ? rsi : na
+plot(rsiPlot, title="RSI", color=color.purple, linewidth=2)
+hline(showOBOS ? obLevel : na, "Overbought", color=bearColor, linestyle=hline.style_dashed)
+hline(showOBOS ? osLevel : na, "Oversold",   color=bullColor, linestyle=hline.style_dashed)
+hline(50, "Midline", color=color.gray, linestyle=hline.style_dotted)
